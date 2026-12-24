@@ -56,10 +56,11 @@ luan-lemos-portfolio.pdf
 
 ```text
 .
-├── app.py                      # Aplicação Streamlit (interface)
+├── streamlit_app.py            # Aplicação Streamlit (interface)
 ├── rag.py                      # Núcleo RAG (indexação, prompt, cadeia, guardrails)
 ├── api/
 │   └── index.py                # API FastAPI para deploy na Vercel
+├── server.py                   # Entrypoint ASGI detectado pela Vercel (reexporta api.index:app)
 ├── build_index.py              # Pré-gera o índice vetorial em data/faiss_index
 ├── data/faiss_index/           # Índice FAISS persistido (gerado por build_index.py)
 ├── eval_out_of_scope.py        # Avaliação de perguntas fora do escopo
@@ -69,7 +70,7 @@ luan-lemos-portfolio.pdf
 ├── requirements.txt            # Dependências da API/núcleo RAG (usadas na Vercel)
 ├── requirements-ui.txt         # Dependências da interface Streamlit (+ requirements.txt)
 ├── vercel.json                 # Configuração das funções na Vercel
-├── pyproject.toml              # Entrypoint FastAPI para a Vercel
+├── .python-version             # Versão do Python usada na Vercel (3.12)
 ├── .env.example                # Modelo de variáveis de ambiente
 ├── .gitignore                  # Ignora o .env (nunca commite suas chaves)
 └── README.md
@@ -105,13 +106,13 @@ O código aceita tanto `GEMINI_API_KEY` quanto `GOOGLE_API_KEY`. O arquivo `.env
 | `GEMINI_MODEL` | `.env` | `gemini-3.5-flash-lite` | Modelo de chat usado nas respostas |
 | `ALLOWED_ORIGINS` | `.env` (API) | domínios do portfólio + localhost | Origens liberadas no CORS da API, separadas por vírgula |
 | `RATE_LIMIT_PER_MINUTE` | `.env` (API) | `10` | Limite de perguntas por minuto por IP |
-| `EMBEDDING_MODEL` | `app.py` | `gemini-embedding-001` | Modelo de embeddings |
-| `CHUNK_SIZE` / `CHUNK_OVERLAP` | `app.py` | `1000` / `200` | Tamanho e sobreposição dos chunks |
-| `RETRIEVER_K` | `app.py` | `4` | Quantos trechos são recuperados por pergunta |
-| `MAX_QUESTION_LENGTH` | `app.py` | `500` | Limite de caracteres da pergunta |
-| `MAX_NAME_LENGTH` | `app.py` | `50` | Limite de caracteres do nome |
-| `MAX_CONTEXT_CHARS` | `app.py` | `6000` | Limite total de caracteres do contexto enviado ao LLM |
-| `MAX_OUTPUT_TOKENS` | `app.py` | `800` | Limite de tokens da resposta |
+| `EMBEDDING_MODEL` | `rag.py` | `gemini-embedding-001` | Modelo de embeddings |
+| `CHUNK_SIZE` / `CHUNK_OVERLAP` | `rag.py` | `1000` / `200` | Tamanho e sobreposição dos chunks |
+| `RETRIEVER_K` | `rag.py` | `4` | Quantos trechos são recuperados por pergunta |
+| `MAX_QUESTION_LENGTH` | `rag.py` | `500` | Limite de caracteres da pergunta |
+| `MAX_NAME_LENGTH` | `rag.py` | `50` | Limite de caracteres do nome |
+| `MAX_CONTEXT_CHARS` | `rag.py` | `6000` | Limite total de caracteres do contexto enviado ao LLM |
+| `MAX_OUTPUT_TOKENS` | `rag.py` | `800` | Limite de tokens da resposta |
 
 ## Como rodar
 
@@ -130,7 +131,7 @@ pip install -r requirements-ui.txt
 # 4. Configure a chave no .env (veja a seção Configuração)
 
 # 5. Rode a aplicação
-streamlit run app.py
+streamlit run streamlit_app.py
 ```
 
 A aplicação abre em `http://localhost:8501`. Digite seu nome, clique em **Começar conversa** e faça suas perguntas.
@@ -196,7 +197,7 @@ Se o índice não existir no ambiente, a API o constrói sob demanda a partir do
 
 1. Suba o repositório no GitHub e importe o projeto na [Vercel](https://vercel.com/new) (plano Hobby).
 2. Em **Settings → Environment Variables**, defina `GEMINI_API_KEY` e, se quiser, `ALLOWED_ORIGINS` (ex.: `https://luanlemos.dev,https://www.luanlemos.dev`) e `RATE_LIMIT_PER_MINUTE`.
-3. O `pyproject.toml` aponta o entrypoint FastAPI (`api.index:app`), o `requirements.txt` lista só as dependências da API (sem Streamlit, para caber no limite de bundle) e o `vercel.json` inclui `rag.py`, o PDF e o índice no bundle da função, com `maxDuration` de 60s. A interface Streamlit continua usando `requirements-ui.txt`.
+3. O `server.py` na raiz é o entrypoint ASGI detectado pela Vercel (reexporta `api.index:app`), o `requirements.txt` lista só as dependências da API (sem Streamlit, para caber no limite de bundle), o `.python-version` fixa Python 3.12 e o `vercel.json` inclui `rag.py`, o PDF e o índice no bundle da função, com `maxDuration` de 60s. A interface Streamlit continua usando `requirements-ui.txt` e `streamlit_app.py`.
 4. No portfólio, use o exemplo `examples/portfolio-chat.html`: ajuste a constante `API_URL` para a URL do deploy e inclua o botão/chat na página.
 
 > A função serverless pode sofrer cold start; o índice persistido evita reembutir os 26 chunks a cada acordar. O limite real de uso é a cota gratuita da API do Gemini e o rate limit por IP.

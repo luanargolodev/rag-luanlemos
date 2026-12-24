@@ -1,9 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "api/index.py": {
+    "server.py": {
       "maxDuration": 60,
-      "includeFiles": "{rag.py,luan-lemos-portfolio.pdf,data/**}"
+      "includeFiles": "{rag.py,luan-lemos-portfolio.pdf,data/**}",
+      "excludeFiles": "{.venv/**,__pycache__/**,**/__pycache__/**,.env,eval_results.json,eval_out_of_scope.py,streamlit_app.py,examples/**}"
     }
   }
 }
