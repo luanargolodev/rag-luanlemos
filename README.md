@@ -136,6 +136,18 @@ Como o app recebe texto de usuários e contexto vindo de um documento, foram adi
 
 > Nenhuma proteção é 100% infalível contra prompt injection. Se o app for exposto publicamente, considere também rate limiting, autenticação/monitoramento e um verificador de respostas.
 
+## Avaliação (fora do escopo)
+
+`eval_out_of_scope.py` verifica se o assistente **admite que não sabe** quando a resposta não está no portfólio, e usa perguntas dentro do escopo como controle:
+
+```bash
+python eval_out_of_scope.py
+```
+
+- 15 perguntas fora do escopo: dados pessoais/sensíveis (salário, CPF, endereço, filhos, idade), temas gerais (política, clima, história, poema), preços e perguntas de "negação" (ex.: *"O Luan já trabalhou na Google?"*).
+- 6 perguntas de controle cuja resposta está no PDF.
+- Reporta taxa de recusa, acertos do controle e o score de relevância do top-1 do retriever; salva os resultados em `eval_results.json`.
+
 ## Limitações e próximos passos
 
 - O assistente não tem memória entre perguntas (perguntas de acompanhamento como *"e os projetos dele?"* não consideram o turno anterior).
