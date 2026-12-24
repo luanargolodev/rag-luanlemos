@@ -2,7 +2,7 @@
 
 Chatbot RAG (Retrieval-Augmented Generation) que responde perguntas sobre **Luan Lemos** com base no conteúdo do seu portfólio em PDF. Construído com **Streamlit**, **LangChain (LCEL)**, **FAISS** e **Gemini**.
 
-> Exemplo de pergunta: *"Quais projetos o Luan já desenvolveu?"* — o assistente busca os trechos relevantes do portfólio e responde em português do Brasil, chamando o visitante pelo nome.
+> Exemplo de pergunta: *"Quais projetos o Luan já desenvolveu?"* — o assistente busca os trechos relevantes do portfólio e responde no idioma da pergunta, chamando o visitante pelo nome.
 
 ## Funcionalidades
 
@@ -13,7 +13,7 @@ Chatbot RAG (Retrieval-Augmented Generation) que responde perguntas sobre **Luan
 - ⚡ Cache da indexação com `@st.cache_resource`: o PDF é processado e indexado uma única vez por sessão.
 - 🧹 Botões na sidebar para **limpar a conversa** e **trocar o nome**.
 - 🛡️ Camadas de proteção contra prompt injection e vazamento do prompt de sistema (detalhes abaixo).
-- 🇧🇷 Respostas em português do Brasil, objetivas e baseadas somente no portfólio.
+- 🌐 Respostas no idioma em que a pergunta foi feita, objetivas e baseadas somente no portfólio.
 
 ## Stack
 
