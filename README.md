@@ -56,9 +56,7 @@ luan-lemos-portfolio.pdf
 
 ```text
 .
-├── app_basic.py                # Aplicação atual (Streamlit + RAG)
-├── app.py                      # Reservado para evolução futura
-├── app_intermediario.py        # Reservado para versão intermediária
+├── app.py                      # Aplicação (Streamlit + RAG)
 ├── luan-lemos-portfolio.pdf    # Base de conhecimento do assistente
 ├── requirements.txt            # Dependências Python
 ├── .env.example                # Modelo de variáveis de ambiente
@@ -94,13 +92,13 @@ O código aceita tanto `GEMINI_API_KEY` quanto `GOOGLE_API_KEY`. O arquivo `.env
 | `GEMINI_API_KEY` | `.env` | — | Chave da API Gemini (obrigatória) |
 | `GOOGLE_API_KEY` | `.env` | — | Alternativa para a chave da API |
 | `GEMINI_MODEL` | `.env` | `gemini-3.5-flash-lite` | Modelo de chat usado nas respostas |
-| `EMBEDDING_MODEL` | `app_basic.py` | `gemini-embedding-001` | Modelo de embeddings |
-| `CHUNK_SIZE` / `CHUNK_OVERLAP` | `app_basic.py` | `1000` / `200` | Tamanho e sobreposição dos chunks |
-| `RETRIEVER_K` | `app_basic.py` | `4` | Quantos trechos são recuperados por pergunta |
-| `MAX_QUESTION_LENGTH` | `app_basic.py` | `500` | Limite de caracteres da pergunta |
-| `MAX_NAME_LENGTH` | `app_basic.py` | `50` | Limite de caracteres do nome |
-| `MAX_CONTEXT_CHARS` | `app_basic.py` | `6000` | Limite total de caracteres do contexto enviado ao LLM |
-| `MAX_OUTPUT_TOKENS` | `app_basic.py` | `800` | Limite de tokens da resposta |
+| `EMBEDDING_MODEL` | `app.py` | `gemini-embedding-001` | Modelo de embeddings |
+| `CHUNK_SIZE` / `CHUNK_OVERLAP` | `app.py` | `1000` / `200` | Tamanho e sobreposição dos chunks |
+| `RETRIEVER_K` | `app.py` | `4` | Quantos trechos são recuperados por pergunta |
+| `MAX_QUESTION_LENGTH` | `app.py` | `500` | Limite de caracteres da pergunta |
+| `MAX_NAME_LENGTH` | `app.py` | `50` | Limite de caracteres do nome |
+| `MAX_CONTEXT_CHARS` | `app.py` | `6000` | Limite total de caracteres do contexto enviado ao LLM |
+| `MAX_OUTPUT_TOKENS` | `app.py` | `800` | Limite de tokens da resposta |
 
 ## Como rodar
 
@@ -119,7 +117,7 @@ pip install -r requirements.txt
 # 4. Configure a chave no .env (veja a seção Configuração)
 
 # 5. Rode a aplicação
-streamlit run app_basic.py
+streamlit run app.py
 ```
 
 A aplicação abre em `http://localhost:8501`. Digite seu nome, clique em **Começar conversa** e faça suas perguntas.
