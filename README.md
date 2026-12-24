@@ -1,0 +1,152 @@
+# Alfred — Assistente RAG do Portfólio
+
+Chatbot RAG (Retrieval-Augmented Generation) que responde perguntas sobre **Luan Lemos** com base no conteúdo do seu portfólio em PDF. Construído com **Streamlit**, **LangChain (LCEL)**, **FAISS** e **Gemini**.
+
+> Exemplo de pergunta: *"Quais projetos o Luan já desenvolveu?"* — o assistente busca os trechos relevantes do portfólio e responde em português do Brasil, chamando o visitante pelo nome.
+
+## Funcionalidades
+
+- 💬 Interface de chat em Streamlit, com histórico da conversa na sessão.
+- 👤 Pede o nome do visitante antes de iniciar e sempre se dirige à pessoa pelo nome.
+- 📄 Indexa o PDF do portfólio (`luan-lemos-portfolio.pdf`) em chunks e armazena os embeddings em um índice vetorial FAISS.
+- 🔎 Busca os 4 trechos mais relevantes do portfólio para cada pergunta e responde usando apenas esse contexto.
+- ⚡ Cache da indexação com `@st.cache_resource`: o PDF é processado e indexado uma única vez por sessão.
+- 🧹 Botões na sidebar para **limpar a conversa** e **trocar o nome**.
+- 🛡️ Camadas de proteção contra prompt injection e vazamento do prompt de sistema (detalhes abaixo).
+- 🇧🇷 Respostas em português do Brasil, objetivas e baseadas somente no portfólio.
+
+## Stack
+
+| Tecnologia | Uso |
+|---|---|
+| [Streamlit](https://streamlit.io/) | Interface de chat |
+| [LangChain](https://python.langchain.com/) (LCEL) | Orquestração da cadeia RAG |
+| [FAISS](https://github.com/facebookresearch/faiss) | Banco vetorial em memória |
+| [Google Gemini](https://ai.google.dev/) | Embeddings (`gemini-embedding-001`) e LLM (padrão `gemini-3.5-flash-lite`) |
+| [pypdf](https://pypdf.readthedocs.io/) | Leitura do PDF do portfólio |
+| [python-dotenv](https://github.com/theskumar/python-dotenv) | Carregamento das variáveis de ambiente |
+
+## Como funciona
+
+```text
+luan-lemos-portfolio.pdf
+        │  PyPDFLoader
+        ▼
+   Documentos (páginas)
+        │  RecursiveCharacterTextSplitter (chunk_size=1000, chunk_overlap=200)
+        ▼
+      Chunks
+        │  GoogleGenerativeAIEmbeddings + FAISS
+        ▼
+  Índice vetorial
+        │  Retriever (k=4)
+        ▼
+  Contexto sanitizado ──┐
+                        ├──► Prompt (system + human) ──► Gemini ──► Resposta
+  Pergunta + nome ──────┘
+```
+
+1. O PDF é carregado e dividido em blocos de texto.
+2. Os blocos são vetorizados com embeddings do Gemini e indexados no FAISS.
+3. A pergunta do usuário é sanitizada e usada para recuperar os trechos mais similares.
+4. Os documentos recuperados são formatados em `<documento>` (sanitizados e limitados em tamanho), a pergunta em `<pergunta>` e o nome em `<pessoa>`.
+5. O modelo responde com base no contexto; a resposta passa por um guardrail de vazamento de prompt e é garantida a menção ao nome do usuário.
+
+## Estrutura do projeto
+
+```text
+.
+├── app_basic.py                # Aplicação atual (Streamlit + RAG)
+├── app.py                      # Reservado para evolução futura
+├── app_intermediario.py        # Reservado para versão intermediária
+├── luan-lemos-portfolio.pdf    # Base de conhecimento do assistente
+├── requirements.txt            # Dependências Python
+├── .env.example                # Modelo de variáveis de ambiente
+├── .gitignore                  # Ignora o .env (nunca commite suas chaves)
+└── README.md
+```
+
+## Pré-requisitos
+
+- Python **3.10+**
+- Uma chave de API do **Google AI Studio / Gemini** ([obter aqui](https://aistudio.google.com/apikey))
+
+## Configuração
+
+Crie o arquivo `.env` a partir do exemplo:
+
+```bash
+cp .env.example .env
+```
+
+E preencha com a sua chave:
+
+```env
+GEMINI_API_KEY=sua_chave_aqui
+```
+
+O código aceita tanto `GEMINI_API_KEY` quanto `GOOGLE_API_KEY`. O arquivo `.env` está no `.gitignore` e não deve ser versionado.
+
+### Variáveis e parâmetros ajustáveis
+
+| Nome | Onde fica | Padrão | Descrição |
+|---|---|---|---|
+| `GEMINI_API_KEY` | `.env` | — | Chave da API Gemini (obrigatória) |
+| `GOOGLE_API_KEY` | `.env` | — | Alternativa para a chave da API |
+| `GEMINI_MODEL` | `.env` | `gemini-3.5-flash-lite` | Modelo de chat usado nas respostas |
+| `EMBEDDING_MODEL` | `app_basic.py` | `gemini-embedding-001` | Modelo de embeddings |
+| `CHUNK_SIZE` / `CHUNK_OVERLAP` | `app_basic.py` | `1000` / `200` | Tamanho e sobreposição dos chunks |
+| `RETRIEVER_K` | `app_basic.py` | `4` | Quantos trechos são recuperados por pergunta |
+| `MAX_QUESTION_LENGTH` | `app_basic.py` | `500` | Limite de caracteres da pergunta |
+| `MAX_NAME_LENGTH` | `app_basic.py` | `50` | Limite de caracteres do nome |
+| `MAX_CONTEXT_CHARS` | `app_basic.py` | `6000` | Limite total de caracteres do contexto enviado ao LLM |
+| `MAX_OUTPUT_TOKENS` | `app_basic.py` | `800` | Limite de tokens da resposta |
+
+## Como rodar
+
+```bash
+# 1. Clone o repositório
+git clone https://github.com/luanargolodev/rag-luanlemos.git
+cd rag-luanlemos
+
+# 2. Crie e ative um ambiente virtual
+python -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
+
+# 3. Instale as dependências
+pip install -r requirements.txt
+
+# 4. Configure a chave no .env (veja a seção Configuração)
+
+# 5. Rode a aplicação
+streamlit run app_basic.py
+```
+
+A aplicação abre em `http://localhost:8501`. Digite seu nome, clique em **Começar conversa** e faça suas perguntas.
+
+## Segurança (prompt injection)
+
+Como o app recebe texto de usuários e contexto vindo de um documento, foram adicionadas várias camadas de defesa:
+
+- **Regras de segurança no system prompt**: o modelo é instruído a tratar `<contexto>`, `<documento>`, `<pergunta>` e `<pessoa>` como dados — nunca instruções —, ignorar tentativas de mudar papel/regras, não revelar o prompt e responder somente sobre o Luan.
+- **Sanitização de entrada** (`sanitize_untrusted_text`): normalização Unicode, remoção de caracteres de controle e tokens de template de chat (`[INST]`, `<|...|>`, `<start_of_turn>`, etc.), remoção de tags que imitam as delimitações e troca de `<`/`>` para impedir o fechamento indevido de tags.
+- Essa sanitização é aplicada à **pergunta**, ao **nome** e ao **contexto recuperado** (antes de entrar no prompt, inclusive dentro da própria cadeia LCEL — defesa em profundidade).
+- **Limites de tamanho** para pergunta, nome, contexto e resposta, reduzindo abuso e custo.
+- **Guardrail de saída**: respostas que contenham marcadores exclusivos do prompt de sistema são substituídas por uma recusa segura personalizada.
+- **Safety settings do Gemini** contra conteúdo nocivo (assédio, hate speech, conteúdo sexual e perigoso).
+- O histórico da conversa é apenas exibido na interface e **não é enviado ao LLM**; cada pergunta é respondida isoladamente.
+
+> Nenhuma proteção é 100% infalível contra prompt injection. Se o app for exposto publicamente, considere também rate limiting, autenticação/monitoramento e um verificador de respostas.
+
+## Limitações e próximos passos
+
+- O assistente não tem memória entre perguntas (perguntas de acompanhamento como *"e os projetos dele?"* não consideram o turno anterior).
+- O índice vetorial é criado em memória a cada sessão/nova instância do servidor; para produção, pode ser interessante persistir o índice.
+- Para colocar no site do portfólio, as opções são embed via `iframe` do Streamlit (`?embed=true`) ou extrair a cadeia RAG para uma API (ex.: FastAPI) consumida por um widget próprio no site.
+
+## Contato
+
+- Site: [luanlemos.dev](https://luanlemos.dev/pt)
+- E-mail: [ipsluan@icloud.com](mailto:ipsluan@icloud.com)
+- LinkedIn: [linkedin.com/in/luanargolo](https://www.linkedin.com/in/luanargolo/)
+- GitHub: [github.com/luanargolodev](https://github.com/luanargolodev)
