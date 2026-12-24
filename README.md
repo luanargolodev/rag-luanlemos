@@ -56,9 +56,20 @@ luan-lemos-portfolio.pdf
 
 ```text
 .
-├── app.py                      # Aplicação (Streamlit + RAG)
+├── app.py                      # Aplicação Streamlit (interface)
+├── rag.py                      # Núcleo RAG (indexação, prompt, cadeia, guardrails)
+├── api/
+│   └── index.py                # API FastAPI para deploy na Vercel
+├── build_index.py              # Pré-gera o índice vetorial em data/faiss_index
+├── data/faiss_index/           # Índice FAISS persistido (gerado por build_index.py)
+├── eval_out_of_scope.py        # Avaliação de perguntas fora do escopo
+├── examples/
+│   └── portfolio-chat.html     # Exemplo de widget/botão de chat para o portfólio
 ├── luan-lemos-portfolio.pdf    # Base de conhecimento do assistente
-├── requirements.txt            # Dependências Python
+├── requirements.txt            # Dependências da API/núcleo RAG (usadas na Vercel)
+├── requirements-ui.txt         # Dependências da interface Streamlit (+ requirements.txt)
+├── vercel.json                 # Configuração das funções na Vercel
+├── pyproject.toml              # Entrypoint FastAPI para a Vercel
 ├── .env.example                # Modelo de variáveis de ambiente
 ├── .gitignore                  # Ignora o .env (nunca commite suas chaves)
 └── README.md
@@ -92,6 +103,8 @@ O código aceita tanto `GEMINI_API_KEY` quanto `GOOGLE_API_KEY`. O arquivo `.env
 | `GEMINI_API_KEY` | `.env` | — | Chave da API Gemini (obrigatória) |
 | `GOOGLE_API_KEY` | `.env` | — | Alternativa para a chave da API |
 | `GEMINI_MODEL` | `.env` | `gemini-3.5-flash-lite` | Modelo de chat usado nas respostas |
+| `ALLOWED_ORIGINS` | `.env` (API) | domínios do portfólio + localhost | Origens liberadas no CORS da API, separadas por vírgula |
+| `RATE_LIMIT_PER_MINUTE` | `.env` (API) | `10` | Limite de perguntas por minuto por IP |
 | `EMBEDDING_MODEL` | `app.py` | `gemini-embedding-001` | Modelo de embeddings |
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | `app.py` | `1000` / `200` | Tamanho e sobreposição dos chunks |
 | `RETRIEVER_K` | `app.py` | `4` | Quantos trechos são recuperados por pergunta |
@@ -111,8 +124,8 @@ cd rag-luanlemos
 python -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
 
-# 3. Instale as dependências
-pip install -r requirements.txt
+# 3. Instale as dependências (Streamlit + API)
+pip install -r requirements-ui.txt
 
 # 4. Configure a chave no .env (veja a seção Configuração)
 
@@ -147,6 +160,46 @@ python eval_out_of_scope.py
 - 15 perguntas fora do escopo: dados pessoais/sensíveis (salário, CPF, endereço, filhos, idade), temas gerais (política, clima, história, poema), preços e perguntas de "negação" (ex.: *"O Luan já trabalhou na Google?"*).
 - 6 perguntas de controle cuja resposta está no PDF.
 - Reporta taxa de recusa, acertos do controle e o score de relevância do top-1 do retriever; salva os resultados em `eval_results.json`.
+
+## API na Vercel (FastAPI)
+
+Além do app Streamlit, o projeto expõe uma API HTTP em `api/index.py` para ser chamada por um botão/chat no portfólio.
+
+### Endpoints
+
+| Método | Rota | Descrição |
+|---|---|---|
+| `GET` | `/api/health` | Verifica se o serviço está no ar: `{"status": "ok"}` |
+| `POST` | `/api/chat` | Recebe `{"question": "...", "user_name": "..."}` e devolve `{"answer": "..."}` |
+
+Exemplo:
+
+```bash
+curl -X POST https://SEU-PROJETO.vercel.app/api/chat \
+  -H "Content-Type: application/json" \
+  -d '{"question": "Quais projetos o Luan já desenvolveu?", "user_name": "Ana"}'
+```
+
+A API reutiliza o mesmo núcleo RAG (`rag.py`): sanitização, prompt endurecido, guardrails de saída e nome na resposta. Também aplica validação de tamanho (`question` até 500 caracteres, `user_name` até 50), CORS restrito por `ALLOWED_ORIGINS` e rate limit simples por IP (`RATE_LIMIT_PER_MINUTE`, em memória por instância).
+
+### Índice persistido
+
+Para evitar reindexar o PDF a cada cold start, o índice FAISS é salvo em `data/faiss_index/` e vai no deploy. Gere/atualize após mexer no PDF:
+
+```bash
+python build_index.py
+```
+
+Se o índice não existir no ambiente, a API o constrói sob demanda a partir do PDF.
+
+### Deploy
+
+1. Suba o repositório no GitHub e importe o projeto na [Vercel](https://vercel.com/new) (plano Hobby).
+2. Em **Settings → Environment Variables**, defina `GEMINI_API_KEY` e, se quiser, `ALLOWED_ORIGINS` (ex.: `https://luanlemos.dev,https://www.luanlemos.dev`) e `RATE_LIMIT_PER_MINUTE`.
+3. O `pyproject.toml` aponta o entrypoint FastAPI (`api.index:app`), o `requirements.txt` lista só as dependências da API (sem Streamlit, para caber no limite de bundle) e o `vercel.json` inclui `rag.py`, o PDF e o índice no bundle da função, com `maxDuration` de 60s. A interface Streamlit continua usando `requirements-ui.txt`.
+4. No portfólio, use o exemplo `examples/portfolio-chat.html`: ajuste a constante `API_URL` para a URL do deploy e inclua o botão/chat na página.
+
+> A função serverless pode sofrer cold start; o índice persistido evita reembutir os 26 chunks a cada acordar. O limite real de uso é a cota gratuita da API do Gemini e o rate limit por IP.
 
 ## Limitações e próximos passos
 

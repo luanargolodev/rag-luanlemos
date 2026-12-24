@@ -1,0 +1,114 @@
+<!--
+  Exemplo de widget de chat para o portfólio chamando a API do Alfred.
+
+  Troque API_URL pela URL do deploy na Vercel (ex.: https://alfred-rag.vercel.app).
+  No backend, defina ALLOWED_ORIGINS com o domínio do portfólio (ex.: https://luanlemos.dev).
+-->
+<div id="alfred-chat">
+  <button id="alfred-toggle" type="button">🤖 Pergunte ao Alfred</button>
+
+  <div id="alfred-panel" hidden>
+    <header>
+      <strong>Alfred</strong>
+      <span>Assistente do Luan Lemos</span>
+      <button id="alfred-close" type="button" aria-label="Fechar">×</button>
+    </header>
+
+    <div id="alfred-messages" aria-live="polite"></div>
+
+    <form id="alfred-form">
+      <input id="alfred-name" type="text" maxlength="50" placeholder="Seu nome" autocomplete="given-name" />
+      <div class="alfred-row">
+        <input id="alfred-question" type="text" maxlength="500" placeholder="Pergunte sobre o Luan..." autocomplete="off" />
+        <button type="submit" id="alfred-send">Enviar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<style>
+  #alfred-chat { position: fixed; right: 20px; bottom: 20px; z-index: 9999; font-family: system-ui, sans-serif; }
+  #alfred-toggle { background: #111; color: #fff; border: 0; border-radius: 999px; padding: 12px 18px; cursor: pointer; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+  #alfred-panel { width: 340px; max-width: calc(100vw - 32px); height: 460px; background: #fff; color: #111; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.28); display: flex; flex-direction: column; overflow: hidden; }
+  #alfred-panel[hidden] { display: none; }
+  #alfred-panel header { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid #eee; }
+  #alfred-panel header span { font-size: 12px; color: #666; flex: 1; }
+  #alfred-close { border: 0; background: none; font-size: 20px; cursor: pointer; line-height: 1; }
+  #alfred-messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+  .alfred-msg { max-width: 85%; padding: 8px 10px; border-radius: 12px; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; }
+  .alfred-msg.user { align-self: flex-end; background: #111; color: #fff; }
+  .alfred-msg.bot { align-self: flex-start; background: #f2f2f2; }
+  #alfred-form { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-top: 1px solid #eee; }
+  #alfred-form input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+  .alfred-row { display: flex; gap: 6px; }
+  #alfred-send { background: #111; color: #fff; border: 0; border-radius: 8px; padding: 0 14px; cursor: pointer; }
+  #alfred-send:disabled { opacity: .5; cursor: wait; }
+</style>
+
+<script>
+(() => {
+  const API_URL = "https://SEU-PROJETO.vercel.app"; // <-- ajuste aqui
+
+  const toggle = document.getElementById("alfred-toggle");
+  const panel = document.getElementById("alfred-panel");
+  const closeBtn = document.getElementById("alfred-close");
+  const form = document.getElementById("alfred-form");
+  const nameInput = document.getElementById("alfred-name");
+  const questionInput = document.getElementById("alfred-question");
+  const sendBtn = document.getElementById("alfred-send");
+  const messages = document.getElementById("alfred-messages");
+
+  function addMessage(text, who) {
+    const el = document.createElement("div");
+    el.className = `alfred-msg ${who}`;
+    el.textContent = text;
+    messages.appendChild(el);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  toggle.addEventListener("click", () => {
+    panel.hidden = false;
+    toggle.hidden = true;
+    if (!messages.children.length) {
+      addMessage("Oi! Pode perguntar sobre a experiência, projetos e tecnologias do Luan Lemos.", "bot");
+    }
+    questionInput.focus();
+  });
+
+  closeBtn.addEventListener("click", () => {
+    panel.hidden = true;
+    toggle.hidden = false;
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const question = questionInput.value.trim();
+    const userName = nameInput.value.trim() || "Visitante";
+    if (!question) return;
+
+    addMessage(question, "user");
+    questionInput.value = "";
+    questionInput.disabled = true;
+    sendBtn.disabled = true;
+
+    try {
+      const response = await fetch(`${API_URL}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, user_name: userName }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.detail || `Erro HTTP ${response.status}`);
+      }
+      addMessage(data.answer, "bot");
+    } catch (error) {
+      addMessage(`Não consegui responder agora (${error.message}). Tente novamente.`, "bot");
+    } finally {
+      questionInput.disabled = false;
+      sendBtn.disabled = false;
+      questionInput.focus();
+    }
+  });
+})();
+</script>

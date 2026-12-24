@@ -1,4 +1,4 @@
-streamlit
+fastapi
 langchain
 langchain-community
 langchain-text-splitters
