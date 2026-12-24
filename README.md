@@ -2,18 +2,18 @@
 
 Chatbot RAG (Retrieval-Augmented Generation) que responde perguntas sobre **Luan Lemos** com base no conteúdo do seu portfólio em PDF. Construído com **Streamlit**, **LangChain (LCEL)**, **FAISS** e **Gemini**.
 
-> Exemplo de pergunta: *"Quais projetos o Luan já desenvolveu?"* — o assistente busca os trechos relevantes do portfólio e responde em português do Brasil, chamando o visitante pelo nome.
+> Exemplo de pergunta: *"Quais projetos o Luan já desenvolveu?"* — o assistente busca os trechos relevantes do portfólio e responde no idioma da pergunta, usando o nome do visitante quando for natural.
 
 ## Funcionalidades
 
 - 💬 Interface de chat em Streamlit, com histórico da conversa na sessão.
-- 👤 Pede o nome do visitante antes de iniciar e sempre se dirige à pessoa pelo nome.
+- 👤 Pede o nome do visitante antes de iniciar e usa o nome de forma natural, sem repeti-lo em todas as respostas.
 - 📄 Indexa o PDF do portfólio (`luan-lemos-portfolio.pdf`) em chunks e armazena os embeddings em um índice vetorial FAISS.
 - 🔎 Busca os 4 trechos mais relevantes do portfólio para cada pergunta e responde usando apenas esse contexto.
 - ⚡ Cache da indexação com `@st.cache_resource`: o PDF é processado e indexado uma única vez por sessão.
 - 🧹 Botões na sidebar para **limpar a conversa** e **trocar o nome**.
 - 🛡️ Camadas de proteção contra prompt injection e vazamento do prompt de sistema (detalhes abaixo).
-- 🇧🇷 Respostas em português do Brasil, objetivas e baseadas somente no portfólio.
+- 🌐 Respostas no idioma em que a pergunta foi feita, objetivas e baseadas somente no portfólio.
 
 ## Stack
 
@@ -50,7 +50,7 @@ luan-lemos-portfolio.pdf
 2. Os blocos são vetorizados com embeddings do Gemini e indexados no FAISS.
 3. A pergunta do usuário é sanitizada e usada para recuperar os trechos mais similares.
 4. Os documentos recuperados são formatados em `<documento>` (sanitizados e limitados em tamanho), a pergunta em `<pergunta>` e o nome em `<pessoa>`.
-5. O modelo responde com base no contexto; a resposta passa por um guardrail de vazamento de prompt e é garantida a menção ao nome do usuário.
+5. O modelo responde com base no contexto; a resposta passa por um guardrail de vazamento de prompt.
 
 ## Estrutura do projeto
 
@@ -181,7 +181,7 @@ curl -X POST https://SEU-PROJETO.vercel.app/api/chat \
   -d '{"question": "Quais projetos o Luan já desenvolveu?", "user_name": "Ana"}'
 ```
 
-A API reutiliza o mesmo núcleo RAG (`rag.py`): sanitização, prompt endurecido, guardrails de saída e nome na resposta. Também aplica validação de tamanho (`question` até 500 caracteres, `user_name` até 50), CORS restrito por `ALLOWED_ORIGINS` e rate limit simples por IP (`RATE_LIMIT_PER_MINUTE`, em memória por instância).
+A API reutiliza o mesmo núcleo RAG (`rag.py`): sanitização, prompt endurecido e guardrails de saída. Também aplica validação de tamanho (`question` até 500 caracteres, `user_name` até 50), CORS restrito por `ALLOWED_ORIGINS` e rate limit simples por IP (`RATE_LIMIT_PER_MINUTE`, em memória por instância).
 
 ### Índice persistido
 
